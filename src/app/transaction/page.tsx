@@ -25,6 +25,7 @@ import { useFormatCurrency } from "@/lib/hooks/useFormatCurrency";
 import { currentMonthRange, formatDateBR, periodFromSearchParams } from "@/lib/utils/date";
 import { getErrorMessage } from "@/lib/utils/api-error";
 import { isTransfer, transferEnds } from "@/lib/utils/transfer";
+import { effectiveAmount, hasPaidDivergence } from "@/lib/utils/effective-amount";
 
 export default function PageTransaction() {
     // useSearchParams opts the page out of static prerendering unless it sits under a boundary.
@@ -293,13 +294,21 @@ function TransactionPageContent() {
             width: "130px",
         },
         {
-            key: "amount",
+            // The key is also the sort key sent to the API.
+            key: "effective_amount",
             header: "Valor",
             sortable: true,
             render: (row) => (
-                <Text color={isTransfer(row) ? 'fg' : row.type === 'EXPENSE' ? 'red.solid' : 'green.solid'}>
-                    {formatCurrency(row.amount)}
-                </Text>
+                <>
+                    <Text color={isTransfer(row) ? 'fg' : row.type === 'EXPENSE' ? 'red.solid' : 'green.solid'}>
+                        {formatCurrency(effectiveAmount(row))}
+                    </Text>
+                    {!isTransfer(row) && hasPaidDivergence(row) && (
+                        <Text fontSize="xs" color="fg.muted">
+                            prev. {formatCurrency(row.amount)}
+                        </Text>
+                    )}
+                </>
             ),
             width: "100px",
         },

@@ -95,10 +95,13 @@ export default function TransactionFormModal({
     const [type, setType] = useState<TransactionKind>('EXPENSE');
     const [paid, setPaid] = useState<boolean>(false);
     const [paymentDate, setPaymentDate] = useState<string>(todayLocalISO());
+    // Amount actually paid; only shown and sent when editing a paid income/expense.
+    const [paidAmount, setPaidAmount] = useState<number>(0);
     const amountInputRef = useRef<HTMLInputElement | null>(null);
     const nameInputRef = useRef<HTMLInputElement | null>(null);
     // Points at whichever date input is visible (payment date or due date, never both).
     const dateInputRef = useRef<HTMLInputElement | null>(null);
+    const paidAmountInputRef = useRef<HTMLInputElement | null>(null);
     const accountSelectRef = useRef<HTMLSelectElement | null>(null);
     const targetAccountSelectRef = useRef<HTMLSelectElement | null>(null);
     // Focusable (hidden radio) input of each type option, used for the initial focus.
@@ -112,12 +115,17 @@ export default function TransactionFormModal({
     const [submitted, setSubmitted] = useState<boolean>(false);
 
     const errors = useMemo(
-        () => validateTransaction({ name, amount, accountId, targetAccountId, type, paid, isBill, dueDate, paymentDate }),
-        [name, amount, accountId, targetAccountId, type, paid, isBill, dueDate, paymentDate],
+        () => validateTransaction({
+            name, amount, accountId, targetAccountId, type, paid, isBill, dueDate, paymentDate,
+            editing: !!transaction, paidAmount,
+        }),
+        [name, amount, accountId, targetAccountId, type, paid, isBill, dueDate, paymentDate, transaction, paidAmount],
     );
     const transferSelected = type === 'transfer';
     // The API can't change a transfer's amount or accounts, so those fields (and the type) are locked when editing one.
     const editingTransfer = !!transaction && isTransfer(transaction);
+    // Editing a paid income/expense asks for the amount actually paid, so saving never overwrites it with `amount`.
+    const paidAmountVisible = !!transaction && !editingTransfer && !transferSelected && paid;
     // An expense only offers checking accounts. When editing, the transaction's own account is kept as an option,
     // so an expense recorded before its account became an investment account still shows where it is.
     const accountOptions = useMemo(() => {
@@ -145,6 +153,7 @@ export default function TransactionFormModal({
         setSubmitted(false);
         setPaid(false);
         setPaymentDate(todayLocalISO());
+        setPaidAmount(0);
 
         if (transaction) {
             setName(transaction.name);
@@ -164,6 +173,12 @@ export default function TransactionFormModal({
             } else {
                 setAccountId(transaction.account_id);
                 setTargetAccountId("");
+                // A paid transaction opens as paid, keeping its payment date and the amount actually paid.
+                if (transaction.payment_date) {
+                    setPaid(true);
+                    setPaymentDate(toDateInputFromStored(transaction.payment_date) || todayLocalISO());
+                    setPaidAmount((transaction.paid_amount ?? 0) > 0 ? transaction.paid_amount! : transaction.amount);
+                }
             }
         } else if (draft) {
             setName(draft.name ?? "");
@@ -251,6 +266,7 @@ export default function TransactionFormModal({
             name: nameInputRef,
             amount: amountInputRef,
             date: dateInputRef,
+            paidAmount: paidAmountInputRef,
             account: accountSelectRef,
             targetAccount: targetAccountSelectRef,
         };
@@ -344,15 +360,17 @@ export default function TransactionFormModal({
                 onClose();
                 return;
             }
-            const todayISO = todayLocalISO();
-            const computedDueDate = paid ? todayISO : (dueDateVisible ? (dueDate || undefined) : undefined);
+            // A paid transaction keeps its original due date and sends the amount actually paid.
+            const computedDueDate = paid
+                ? (transaction.due_date ?? undefined)
+                : (dueDateVisible ? (dueDate || undefined) : undefined);
             await updateTransaction(transaction.id, {
                 name: name.trim(),
                 description,
                 amount,
                 due_date: computedDueDate,
                 payment_date: paid ? paymentDate : undefined,
-                paid_amount: paid ? amount : undefined,
+                paid_amount: paid ? paidAmount : undefined,
                 subcategory_id: subcategoryId || undefined,
                 account_id: accountId,
                 type,
@@ -558,7 +576,11 @@ export default function TransactionFormModal({
                                 {!transferSelected && (
                                     <Switch
                                         checked={paid}
-                                        onCheckedChange={(e) => setPaid(e.checked)}
+                                        onCheckedChange={(e) => {
+                                            setPaid(e.checked);
+                                            // Marking a pending transaction as paid while editing starts from the planned amount.
+                                            if (e.checked && transaction && !transaction.payment_date) setPaidAmount(amount);
+                                        }}
                                         label={type === 'INCOME' ? 'Já foi recebida' : 'Já foi paga'}
                                     />
                                 )}
@@ -603,11 +625,24 @@ export default function TransactionFormModal({
                                 )}
 
                                 {paid && !transferSelected && (
-                                    <Field.Root required invalid={!!visibleErrors.date}>
-                                        <Field.Label>Data do pagamento <Field.RequiredIndicator /></Field.Label>
-                                        <Input ref={dateInputRef} type="date" value={paymentDate} max={todayLocalISO()} onChange={(e) => setPaymentDate(e.target.value)} />
-                                        <Field.ErrorText>{visibleErrors.date}</Field.ErrorText>
-                                    </Field.Root>
+                                    <SimpleGrid columns={{ base: 1, md: paidAmountVisible ? 2 : 1 }} gap={4}>
+                                        <Field.Root required invalid={!!visibleErrors.date}>
+                                            <Field.Label>Data do pagamento <Field.RequiredIndicator /></Field.Label>
+                                            <Input ref={dateInputRef} type="date" value={paymentDate} max={todayLocalISO()} onChange={(e) => setPaymentDate(e.target.value)} />
+                                            <Field.ErrorText>{visibleErrors.date}</Field.ErrorText>
+                                        </Field.Root>
+                                        {paidAmountVisible && (
+                                            <Field.Root required invalid={!!visibleErrors.paidAmount}>
+                                                <Field.Label>Valor pago <Field.RequiredIndicator /></Field.Label>
+                                                <MoneyInput
+                                                    value={paidAmount}
+                                                    onValueChange={setPaidAmount}
+                                                    inputRef={paidAmountInputRef}
+                                                />
+                                                <Field.ErrorText>{visibleErrors.paidAmount}</Field.ErrorText>
+                                            </Field.Root>
+                                        )}
+                                    </SimpleGrid>
                                 )}
                                 {dueDateVisible && (
                                     <Field.Root required={dueDateRequired} invalid={!!visibleErrors.date}>

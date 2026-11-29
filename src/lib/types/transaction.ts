@@ -18,6 +18,11 @@ export type Transaction = {
     account_id: string;
     target_account_id: string | null;
     paid_amount: number | null;
+    /**
+     * What actually moved: `paid_amount` when paid with a positive value, otherwise `amount`.
+     * Optional while older API builds are deployed; read it with `effectiveAmount()`.
+     */
+    effective_amount?: number;
     type: TransactionKind;
     is_planned?: boolean;
     user_id: number;

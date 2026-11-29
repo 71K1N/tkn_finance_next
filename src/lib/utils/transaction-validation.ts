@@ -1,6 +1,6 @@
 import type { TransactionKind } from "@/lib/types/transaction";
 
-export type TransactionFieldKey = "name" | "amount" | "date" | "account" | "targetAccount";
+export type TransactionFieldKey = "name" | "amount" | "date" | "paidAmount" | "account" | "targetAccount";
 
 export type TransactionFormValues = {
     name: string;
@@ -15,12 +15,16 @@ export type TransactionFormValues = {
     dueDate: string;
     /** For a transfer, the transfer date. */
     paymentDate: string;
+    /** True when editing an existing transaction; only then the paid amount is asked. */
+    editing?: boolean;
+    /** Amount actually paid; only validated when editing a paid transaction. */
+    paidAmount?: number;
 };
 
 export type TransactionFormErrors = Partial<Record<TransactionFieldKey, string>>;
 
 /** Visual order of the validated fields (type first, then name, amount, account, ..., date); the first invalid one receives focus. */
-export const TRANSACTION_FIELD_ORDER: TransactionFieldKey[] = ["name", "amount", "account", "targetAccount", "date"];
+export const TRANSACTION_FIELD_ORDER: TransactionFieldKey[] = ["name", "amount", "account", "targetAccount", "date", "paidAmount"];
 
 /**
  * The due date field shows for any unpaid income and for an unpaid expense registered as a scheduled bill.
@@ -62,6 +66,7 @@ export function validateTransaction(values: TransactionFormValues): TransactionF
 
     if (values.paid) {
         if (!values.paymentDate) errors.date = "Informe a data do pagamento";
+        if (values.editing && !((values.paidAmount ?? 0) > 0)) errors.paidAmount = "Informe o valor pago";
     } else if (isDueDateRequired(values) && !values.dueDate) {
         errors.date = "Informe a data de vencimento";
     }
