@@ -58,6 +58,10 @@ function BrandHeader({ compact = false }: { compact?: boolean }) {
     )
 }
 
+// brand.primary over brand.primary.subtle is 3.57:1 (below WCAG AA), so the active item uses a darker
+// shade of the primary scale (lighter in dark mode). Revisit once tikin-uai's text tokens are reviewed (TKN-65).
+const ACTIVE_ITEM_COLOR = { base: 'primary.700', _dark: 'primary.200' }
+
 function NavLinks({ pathname, onNavigate, compact = false }: { pathname: string; onNavigate?: () => void; compact?: boolean }) {
     const labelDisplay = compact ? { base: 'block', md: 'none', lg: 'block' } : 'block'
     const labelGroupHover = compact ? { display: 'block' } : undefined
@@ -69,7 +73,7 @@ function NavLinks({ pathname, onNavigate, compact = false }: { pathname: string;
                     <Text
                         fontSize="xs"
                         fontWeight="semibold"
-                        color="text.muted"
+                        color="text.body"
                         textTransform="uppercase"
                         letterSpacing="wide"
                         px={2}
@@ -91,9 +95,9 @@ function NavLinks({ pathname, onNavigate, compact = false }: { pathname: string;
                                         py={2}
                                         mb={1}
                                         borderRadius="md"
-                                        color={active ? 'brand.primary' : 'text.muted'}
+                                        color={active ? ACTIVE_ITEM_COLOR : 'text.body'}
                                         bg={active ? 'brand.primary.subtle' : 'transparent'}
-                                        _hover={{ color: active ? 'brand.primary' : 'text.heading' }}
+                                        _hover={{ color: active ? ACTIVE_ITEM_COLOR : 'text.heading' }}
                                     >
                                         <Icon size={18} />
                                         <Text fontSize="sm" display={labelDisplay} _groupHover={labelGroupHover}>{label}</Text>
@@ -124,7 +128,7 @@ function HideValuesToggle({ compact = false }: { compact?: boolean }) {
                 py={2}
                 w="full"
                 borderRadius="md"
-                color="text.muted"
+                color="text.body"
                 _hover={{ color: 'text.heading' }}
             >
                 {hidden ? <Eye size={18} /> : <EyeOff size={18} />}
@@ -163,13 +167,13 @@ function UserFooter({ compact = false }: { compact?: boolean }) {
                 {user && (
                     <Box flex="1" minW={0} display={labelDisplay} _groupHover={labelGroupHover}>
                         <Text fontSize="sm" fontWeight="bold" color="text.heading" truncate>{user.name || user.email}</Text>
-                        {user.name && <Text fontSize="xs" color="text.muted" truncate>{user.email}</Text>}
+                        {user.name && <Text fontSize="xs" color="text.body" truncate>{user.email}</Text>}
                     </Box>
                 )}
                 <Box display={labelDisplay} _groupHover={labelGroupHover} flexShrink={0}>
                     <Tooltip.Root openDelay={200}>
                         <Tooltip.Trigger asChild>
-                            <IconButton aria-label="Sair" variant="ghost" size="sm" color="text.muted" _hover={{ color: 'text.heading' }} onClick={logout}>
+                            <IconButton aria-label="Sair" variant="ghost" size="sm" color="text.body" _hover={{ color: 'text.heading' }} onClick={logout}>
                                 <LogOut size={18} />
                             </IconButton>
                         </Tooltip.Trigger>
@@ -181,7 +185,7 @@ function UserFooter({ compact = false }: { compact?: boolean }) {
                     </Tooltip.Root>
                 </Box>
             </Flex>
-            <Text fontSize="xs" color="text.muted" opacity={0.7} px={2} mt={2} display={labelDisplay} _groupHover={labelGroupHover}>
+            <Text fontSize="xs" color="text.body" px={2} mt={2} display={labelDisplay} _groupHover={labelGroupHover}>
                 v{APP_VERSION_LABEL}
             </Text>
         </Box>
