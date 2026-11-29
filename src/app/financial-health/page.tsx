@@ -9,6 +9,7 @@ import AddTransactionAction from "@/components/dashboard/AddTransactionAction";
 import { http } from "@/lib/api/http";
 import { useFormatCurrency } from "@/lib/hooks/useFormatCurrency";
 import { formatDateBR, todayLocalISO } from "@/lib/utils/date";
+import { effectiveAmount } from "@/lib/utils/effective-amount";
 
 interface Transaction {
     id?: number;
@@ -17,6 +18,7 @@ interface Transaction {
     due_date: string;
     payment_date: string | null;
     paid_amount: number;
+    effective_amount?: number;
     type: 'EXPENSE' | 'INCOME';
 }
 
@@ -58,9 +60,10 @@ function computeMetrics(allTransactions: Transaction[]): DashboardMetrics {
         .filter(t => t.type === 'INCOME' && !t.payment_date)
         .reduce((sum, t) => sum + t.amount, 0);
 
+    // Paid transactions count what actually moved; pending ones (above) still count the planned `amount`.
     const totalSaved = transactions
         .filter(t => t.payment_date)
-        .reduce((sum, t) => sum + (t.type === 'INCOME' ? t.paid_amount : -t.paid_amount), 0);
+        .reduce((sum, t) => sum + (t.type === 'INCOME' ? effectiveAmount(t) : -effectiveAmount(t)), 0);
 
     const upcoming: UpcomingTransaction[] = transactions
         .filter(t => !t.payment_date && t.due_date >= today)
